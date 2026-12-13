@@ -1,0 +1,27 @@
+
+{
+  "manifest_version": "0.4",
+  "name": "filepilot-mcp",
+  "display_name": "FilePilot",
+  "version": "1.0.0",
+  "description": "Local file scanning, searching, duplicate detection and organization.",
+  "author": {
+    "name": "FilePilot"
+  },
+  "server": {
+    "type": "uv",
+    "entry_point": "main.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "main.py"
+      ]
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32"]
+  }
+}

@@ -1,0 +1,10 @@
+
+[project]
+name = "filepilot-mcp"
+version = "1.0.0"
+description = "Local file management MCP server"
+requires-python = ">=3.10"
+dependencies = [
+    "fastmcp",
+    "pydantic"
+]
