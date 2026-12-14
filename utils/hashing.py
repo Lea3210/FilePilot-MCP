@@ -9,11 +9,11 @@ def calculate_file_hash(file_path: str | Path) -> str:
     Reads the file in chunks to handle large files efficiently.
     """
 
-    file_path = Path(file_path)
+    path: Path = Path(file_path)
 
     sha256 = hashlib.sha256()
 
-    with file_path.open("rb") as file:
+    with path.open("rb") as file:
         while chunk := file.read(4096):
             sha256.update(chunk)
 

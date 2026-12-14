@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-FILE_CATEGORIES = {
+FILE_CATEGORIES: dict[str, set[str]] = {
     "Images": {
         ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg"
     },
@@ -35,7 +35,7 @@ def get_file_category(file_path: str | Path) -> str:
     Returns the category of a file based on its extension.
     """
 
-    extension = Path(file_path).suffix.lower()
+    extension: str = Path(file_path).suffix.lower()
 
     for category, extensions in FILE_CATEGORIES.items():
         if extension in extensions:
