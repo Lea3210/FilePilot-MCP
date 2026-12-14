@@ -52,7 +52,7 @@ def find_duplicates(
     if not directory.is_dir():
         return {"error": "Path is not a directory"}
 
-    deadline = create_deadline(30)
+    deadline = create_deadline()
 
     files_by_size: dict[int, list[Path]] = defaultdict(list)
 

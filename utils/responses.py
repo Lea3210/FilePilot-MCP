@@ -1,6 +1,8 @@
 
 from typing import Any, TypedDict
 
+from utils.error_codes import INTERNAL_ERROR, get_hint
+
 
 class SuccessResponse(TypedDict):
     success: bool
@@ -10,6 +12,7 @@ class SuccessResponse(TypedDict):
 
 class ErrorData(TypedDict):
     error_code: str
+    hint: str
 
 
 class ErrorResponse(TypedDict):
@@ -22,6 +25,8 @@ def success_response(
     message: str,
     data: Any = None
 ) -> SuccessResponse:
+    """Builds a standardized success response."""
+
     return {
         "success": True,
         "message": message,
@@ -32,8 +37,14 @@ def success_response(
 def error_response(
     message: str,
     data: Any = None,
-    error_code: str = "INTERNAL_ERROR"
+    error_code: str = INTERNAL_ERROR,
+    hint: str | None = None
 ) -> ErrorResponse:
+    """
+    Builds a standardized error response.
+    The data always contains an error_code and a recovery hint.
+    """
+
     if data is None:
         data = {}
 
@@ -45,6 +56,7 @@ def error_response(
         "message": message,
         "data": {
             **data,
-            "error_code": error_code
+            "error_code": error_code,
+            "hint": hint if hint is not None else get_hint(error_code)
         }
     }

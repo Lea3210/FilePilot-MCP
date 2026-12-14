@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "filepilot": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "C:/path/to/FilePilot-MCP",
+        "main.py"
+      ],
+      "env": {
+        "FILEPILOT_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}

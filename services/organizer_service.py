@@ -74,7 +74,7 @@ def preview_organization(
     if directory is None:
         return {"error": "Directory could not be validated"}
 
-    deadline = create_deadline(30)
+    deadline = create_deadline()
 
     organization_plan: dict[str, list[Path]] = {}
 

@@ -14,6 +14,14 @@ from services.organizer_service import (
     preview_organization,
     organize_files
 )
+from utils.error_codes import (
+    INVALID_INPUT,
+    NOT_FOUND,
+    PERMISSION_DENIED,
+    TIMEOUT,
+    INTERNAL_ERROR,
+    classify_error_message
+)
 from utils.paths import get_safe_directory
 from utils.responses import success_response, error_response
 from utils.logger import logger
@@ -44,21 +52,7 @@ def run_safely(
 
         if isinstance(result, dict):
             if result.get("error"):
-                error_message = result["error"]
-                normalized_message = str(error_message).lower()
-
-                if (
-                    "does not exist" in normalized_message
-                    or "not found" in normalized_message
-                ):
-                    error_code = "NOT_FOUND"
-                elif (
-                    "cannot be empty" in normalized_message
-                    or "not a directory" in normalized_message
-                ):
-                    error_code = "INVALID_INPUT"
-                else:
-                    error_code = "INTERNAL_ERROR"
+                error_message = str(result["error"])
 
                 logger.warning(
                     "Action failed: %s | Error: %s",
@@ -67,8 +61,8 @@ def run_safely(
                 )
 
                 return error_response(
-                    str(error_message),
-                    error_code=error_code
+                    error_message,
+                    error_code=classify_error_message(error_message)
                 )
 
             if "success" in result:
@@ -97,7 +91,7 @@ def run_safely(
                 return error_response(
                     message,
                     data,
-                    error_code="INTERNAL_ERROR"
+                    error_code=classify_error_message(message)
                 )
 
         logger.info("Action completed successfully: %s", action_name)
@@ -107,7 +101,7 @@ def run_safely(
         logger.exception("Permission denied during action: %s", action_name)
         return error_response(
             "Permission denied.",
-            error_code="PERMISSION_DENIED"
+            error_code=PERMISSION_DENIED
         )
 
     except FileNotFoundError:
@@ -117,42 +111,42 @@ def run_safely(
         )
         return error_response(
             "The requested file or directory was not found.",
-            error_code="NOT_FOUND"
+            error_code=NOT_FOUND
         )
 
     except NotADirectoryError:
         logger.exception("Invalid directory during action: %s", action_name)
         return error_response(
             "The specified path is not a directory.",
-            error_code="INVALID_INPUT"
+            error_code=INVALID_INPUT
         )
 
     except ValueError as error:
         logger.exception("Invalid input during action: %s", action_name)
         return error_response(
             str(error),
-            error_code="INVALID_INPUT"
+            error_code=INVALID_INPUT
         )
 
     except TimeoutError:
         logger.exception("Timeout during action: %s", action_name)
         return error_response(
             "The operation timed out.",
-            error_code="TIMEOUT"
+            error_code=TIMEOUT
         )
 
     except OSError:
         logger.exception("File system error during action: %s", action_name)
         return error_response(
             "A file system error occurred.",
-            error_code="INTERNAL_ERROR"
+            error_code=INTERNAL_ERROR
         )
 
     except Exception:
         logger.exception("Unexpected error during action: %s", action_name)
         return error_response(
             "An unexpected internal error occurred.",
-            error_code="INTERNAL_ERROR"
+            error_code=INTERNAL_ERROR
         )
 
 
@@ -162,7 +156,24 @@ def scan_files(
     page: int = 1,
     page_size: int = 50
 ) -> dict:
-    """Scan files in an allowed directory with pagination."""
+    """
+    List the files in a folder of the FilePilot workspace.
+
+    Use this first to see what is in the workspace, or to get the name,
+    extension, size and category of each file in one folder.
+    Subfolders are not included.
+
+    Args:
+        relative_path: Folder inside the workspace ("." is the workspace root).
+        page: Page number, starting at 1.
+        page_size: Files per page, between 1 and 100.
+
+    Returns:
+        A response with success, message and data. data holds directory,
+        total_files, files (name, extension, size, category), page,
+        page_size, total_pages and has_next. On failure, data holds
+        error_code and hint.
+    """
 
     return run_safely(
         lambda: scan_directory(
@@ -183,7 +194,23 @@ def search_files_tool(
     page: int = 1,
     page_size: int = 50
 ) -> dict:
-    """Search for files by name with pagination."""
+    """
+    Search for files whose name contains a text, including in subfolders.
+
+    Use this when the user is looking for a specific file or for files
+    with a word in their name. The search is not case-sensitive.
+
+    Args:
+        query: Text to look for in file names. Cannot be empty.
+        relative_path: Folder inside the workspace to search in.
+        page: Page number, starting at 1.
+        page_size: Results per page, between 1 and 100.
+
+    Returns:
+        A response with success, message and data. data holds the matching
+        files with pagination details (page, total_pages, has_next).
+        On failure, data holds error_code and hint.
+    """
 
     def action():
         directory = get_safe_directory(ROOT_DIRECTORY, relative_path)
@@ -204,7 +231,20 @@ def search_files_tool(
 
 @mcp.tool()
 def storage_report_tool(relative_path: str = ".") -> dict:
-    """Calculate storage usage in the allowed directory."""
+    """
+    Report how many files a folder holds and how much space they use.
+
+    Use this when the user asks about storage, folder size or disk usage.
+    Files in subfolders are counted too.
+
+    Args:
+        relative_path: Folder inside the workspace ("." is the workspace root).
+
+    Returns:
+        A response with success, message and data. data holds directory,
+        total_files, total_size_bytes and total_size_mb.
+        On failure, data holds error_code and hint.
+    """
 
     def action():
         directory = get_safe_directory(ROOT_DIRECTORY, relative_path)
@@ -223,7 +263,25 @@ def find_duplicate_files(
     page: int = 1,
     page_size: int = 50
 ) -> dict:
-    """Find duplicate files with pagination."""
+    """
+    Find files with identical content, compared by SHA-256 hash.
+
+    Use this when the user wants to find duplicates or free up space.
+    Files are compared by content, so duplicates with different names
+    are found too. Only the files directly in the folder are compared
+    (subfolders are not included). Nothing is deleted.
+
+    Args:
+        relative_path: Folder inside the workspace to check.
+        page: Page number, starting at 1.
+        page_size: Duplicate groups per page, between 1 and 100.
+
+    Returns:
+        A response with success, message and data. data holds
+        total_duplicate_groups, duplicates (groups of file paths that
+        share a hash) and pagination details.
+        On failure, data holds error_code and hint.
+    """
 
     def action():
         directory = get_safe_directory(ROOT_DIRECTORY, relative_path)
@@ -247,7 +305,22 @@ def preview_file_organization(
     page: int = 1,
     page_size: int = 50
 ) -> dict:
-    """Preview file organization with pagination without moving anything."""
+    """
+    Show how the files in a folder would be sorted into category folders.
+
+    Use this before organize_directory, and show the plan to the user
+    so they can approve it. Nothing is moved.
+
+    Args:
+        relative_path: Folder inside the workspace to preview.
+        page: Page number, starting at 1.
+        page_size: Files per page, between 1 and 100.
+
+    Returns:
+        A response with success, message and data. data holds total_files,
+        plan (category name mapped to file names) and pagination details.
+        On failure, data holds error_code and hint.
+    """
 
     def action():
         directory = get_safe_directory(ROOT_DIRECTORY, relative_path)
@@ -271,8 +344,22 @@ def organize_directory(
     approved: bool = False
 ) -> dict:
     """
-    Organize files into category folders.
-    Explicit approval is required before files are moved.
+    Move the files in a folder into category folders (Images, Documents...).
+
+    This changes the user's files. Call preview_file_organization first,
+    show the plan to the user, and set approved=True only after the user
+    has agreed. Files whose name already exists in the target folder
+    are skipped.
+
+    Args:
+        relative_path: Folder inside the workspace to organize.
+        approved: Must be True, or nothing is moved.
+
+    Returns:
+        A response with success, message and data. data holds
+        affected_files (up to 100 names), total_affected_files and
+        affected_files_truncated (True when more than 100 files moved).
+        Without approval, error_code is APPROVAL_REQUIRED.
     """
 
     def action():
@@ -287,5 +374,5 @@ def organize_directory(
 
 
 if __name__ == "__main__":
-    logger.info("FilePilot logging test successful.")
+    logger.info("FilePilot server starting.")
     mcp.run()

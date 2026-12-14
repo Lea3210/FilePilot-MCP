@@ -105,7 +105,7 @@ def scan_directory(
     if not isinstance(root, str) or not root.strip():
         raise ValueError("Root directory path cannot be empty")
 
-    deadline = create_deadline(30)
+    deadline = create_deadline()
     directory = get_safe_directory(root, relative_path)
 
     files: list[FileInfo] = []
@@ -171,7 +171,7 @@ def search_files(
     if not isinstance(query, str) or not query.strip():
         return {"error": "Search query cannot be empty"}
 
-    deadline = create_deadline(30)
+    deadline = create_deadline()
     matches: list[str] = []
 
     for file_path in directory.rglob("*"):
@@ -218,7 +218,7 @@ def get_storage_report(
     if directory is None:
         return {"error": "Directory could not be validated"}
 
-    deadline = create_deadline(30)
+    deadline = create_deadline()
 
     total_size = 0
     total_files = 0
